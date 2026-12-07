@@ -1,0 +1,78 @@
+@page "/workers/{WorkerId:guid}"
+@using Microsoft.AspNetCore.Authorization
+@rendermode @(new InteractiveWebAssemblyRenderMode(prerender: false))
+@inject IRepository Repository
+@inject NavigationManager NavigationManager
+@attribute [Authorize]
+
+<PageTitle>Blazing Pizza - Edit Worker</PageTitle>
+
+<div class="main">
+	<h2>Edit Worker</h2>
+
+	@if (notFound)
+	{
+		<p>This worker could not be found.</p>
+	}
+	else if (Worker is null)
+	{
+		<p>Loading...</p>
+	}
+	else
+	{
+		@if (serverErrors.Count > 0)
+		{
+			<div class="alert alert-danger">
+				<ul class="mb-0">
+					@foreach (var error in serverErrors)
+					{
+						<li>@error</li>
+					}
+				</ul>
+			</div>
+		}
+
+		<EditForm Model="Worker" OnValidSubmit="Save">
+			<DataAnnotationsValidator />
+
+			<WorkerEditor Worker="Worker" />
+
+			<ValidationSummary />
+
+			<button class="btn btn-success" type="submit">Save</button>
+			<button class="btn btn-secondary" type="button" @onclick="Cancel">Cancel</button>
+		</EditForm>
+	}
+</div>
+
+@code {
+	[Parameter] public Guid WorkerId { get; set; }
+
+	Worker? Worker;
+	List<string> serverErrors = new();
+	bool notFound;
+
+	protected override async Task OnParametersSetAsync()
+	{
+		Worker = await Repository.GetWorkerAsync(WorkerId);
+		notFound = Worker is null;
+	}
+
+	async Task Save()
+	{
+		if (Worker is null) return;
+
+		serverErrors.Clear();
+		try
+		{
+			await Repository.UpdateWorkerAsync(Worker);
+			NavigationManager.NavigateTo("workers");
+		}
+		catch (ApiValidationException ex)
+		{
+			serverErrors = ex.Errors.ToList();
+		}
+	}
+
+	void Cancel() => NavigationManager.NavigateTo("workers");
+}

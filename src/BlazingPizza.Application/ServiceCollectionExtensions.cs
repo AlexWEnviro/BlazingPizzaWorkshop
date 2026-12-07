@@ -12,6 +12,8 @@ public static class ServiceCollectionExtensions
 	public static IServiceCollection AddPizzaApplication(this IServiceCollection services)
 	{
 		services.AddScoped<IOrderService, OrderService>();
+		services.AddScoped<IWorkerService, WorkerService>();
+		services.AddScoped<IPositionService, PositionService>();
 		services.AddSingleton<INotificationSender, WebPushNotificationSender>();
 		return services;
 	}

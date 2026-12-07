@@ -1,0 +1,68 @@
+<div class="form-field">
+	<label>First Name:</label>
+	<div>
+		<InputText @bind-Value="Worker.FirstName" />
+		<ValidationMessage For="@(() => Worker.FirstName)" />
+	</div>
+</div>
+
+<div class="form-field">
+	<label>Middle Name:</label>
+	<div>
+		<InputText @bind-Value="Worker.MiddleName" />
+		<ValidationMessage For="@(() => Worker.MiddleName)" />
+	</div>
+</div>
+
+<div class="form-field">
+	<label>Last Name:</label>
+	<div>
+		<InputText @bind-Value="Worker.LastName" />
+		<ValidationMessage For="@(() => Worker.LastName)" />
+	</div>
+</div>
+
+<div class="form-field">
+	<label>Known As:</label>
+	<div>
+		<InputText @bind-Value="Worker.KnownAs" />
+		<ValidationMessage For="@(() => Worker.KnownAs)" />
+	</div>
+</div>
+
+<div class="form-field">
+	<label>Email Address:</label>
+	<div>
+		<InputText @bind-Value="Worker.EmailAddress" />
+		<ValidationMessage For="@(() => Worker.EmailAddress)" />
+	</div>
+</div>
+
+<div class="form-field">
+	<label>Entra ID:</label>
+	<div>
+		<InputText @bind-Value="EntraIdText" placeholder="(not linked)" />
+	</div>
+</div>
+
+<div class="form-field">
+	<label>Status:</label>
+	<div>
+		<InputSelect @bind-Value="Worker.Status">
+			@foreach (var status in Enum.GetValues<WorkerStatus>())
+			{
+				<option value="@status">@status</option>
+			}
+		</InputSelect>
+	</div>
+</div>
+
+@code {
+	[Parameter, EditorRequired] public Worker Worker { get; set; } = new();
+
+	string? EntraIdText
+	{
+		get => Worker.EntraId?.ToString();
+		set => Worker.EntraId = Guid.TryParse(value, out var parsed) ? parsed : null;
+	}
+}

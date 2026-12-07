@@ -1,0 +1,83 @@
+@page "/positions/{PositionId:guid}"
+@using Microsoft.AspNetCore.Authorization
+@rendermode @(new InteractiveWebAssemblyRenderMode(prerender: false))
+@inject IRepository Repository
+@inject NavigationManager NavigationManager
+@attribute [Authorize]
+
+<PageTitle>Blazing Pizza - Edit Position</PageTitle>
+
+<div class="main">
+	<h2>Edit Position</h2>
+
+	@if (notFound)
+	{
+		<p>This position could not be found.</p>
+	}
+	else if (Position is null)
+	{
+		<p>Loading...</p>
+	}
+	else
+	{
+		@if (serverErrors.Count > 0)
+		{
+			<div class="alert alert-danger">
+				<ul class="mb-0">
+					@foreach (var error in serverErrors)
+					{
+						<li>@error</li>
+					}
+				</ul>
+			</div>
+		}
+
+		<EditForm Model="Position" OnValidSubmit="Save">
+			<DataAnnotationsValidator />
+
+			<PositionEditor Position="Position" PositionOptions="positionOptions" WorkerOptions="workerOptions" ExcludePositionId="PositionId" />
+
+			<ValidationSummary />
+
+			<button class="btn btn-success" type="submit">Save</button>
+			<button class="btn btn-secondary" type="button" @onclick="Cancel">Cancel</button>
+		</EditForm>
+	}
+</div>
+
+@code {
+	[Parameter] public Guid PositionId { get; set; }
+
+	Position? Position;
+	List<PositionLookup> positionOptions = new();
+	List<WorkerLookup> workerOptions = new();
+	List<string> serverErrors = new();
+	bool notFound;
+
+	protected override async Task OnParametersSetAsync()
+	{
+		Position = await Repository.GetPositionAsync(PositionId);
+		notFound = Position is null;
+
+		positionOptions = await Repository.GetPositionLookupAsync();
+		workerOptions = await Repository.GetWorkerLookupAsync();
+	}
+
+	async Task Save()
+	{
+		if (Position is null) return;
+
+		serverErrors.Clear();
+		try
+		{
+			await Repository.UpdatePositionAsync(Position);
+			NavigationManager.NavigateTo("positions");
+		}
+		catch (ApiValidationException ex)
+		{
+			serverErrors = ex.Errors.ToList();
+		}
+	}
+
+	void Cancel() => NavigationManager.NavigateTo("positions");
+}

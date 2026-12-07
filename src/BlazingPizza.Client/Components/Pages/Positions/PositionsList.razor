@@ -1,0 +1,188 @@
+@page "/positions"
+@using Microsoft.AspNetCore.Authorization
+@rendermode @(new InteractiveWebAssemblyRenderMode(prerender: false))
+@inject IRepository Repository
+@inject NavigationManager NavigationManager
+@attribute [Authorize]
+
+<PageTitle>Blazing Pizza - Positions</PageTitle>
+
+<div class="main admin-grid">
+	<div class="admin-grid-header">
+		<h2>Positions</h2>
+		<button class="btn btn-success" @onclick="GoToCreate">Add...</button>
+	</div>
+
+	<table class="table table-hover table-striped bg-white">
+		<thead>
+			<tr>
+				<th class="sortable" @onclick='() => Sort("PositionNumber")'>Position Number @SortIndicator("PositionNumber")</th>
+				<th class="sortable" @onclick='() => Sort("Title")'>Title @SortIndicator("Title")</th>
+				<th class="sortable" @onclick='() => Sort("Description")'>Description @SortIndicator("Description")</th>
+				<th>Reports To</th>
+				<th class="sortable" @onclick='() => Sort("Status")'>Status @SortIndicator("Status")</th>
+				<th class="sortable" @onclick='() => Sort("PurchaseOrder")'>Purchase Order @SortIndicator("PurchaseOrder")</th>
+				<th class="sortable" @onclick='() => Sort("PayrollId")'>Payroll ID @SortIndicator("PayrollId")</th>
+				<th>Worker</th>
+			</tr>
+			<tr class="filter-row">
+				<th><input class="form-control form-control-sm" value="@Query.PositionNumber" @oninput="@(e => OnFilterInput(e, v => Query.PositionNumber = v))" /></th>
+				<th><input class="form-control form-control-sm" value="@Query.Title" @oninput="@(e => OnFilterInput(e, v => Query.Title = v))" /></th>
+				<th><input class="form-control form-control-sm" value="@Query.Description" @oninput="@(e => OnFilterInput(e, v => Query.Description = v))" /></th>
+				<th></th>
+				<th>
+					<select class="form-control form-control-sm" value="@(Query.Status?.ToString() ?? string.Empty)" @onchange="OnStatusFilterChanged">
+						<option value="">(all)</option>
+						@foreach (var status in Enum.GetValues<PositionStatus>())
+						{
+							<option value="@status">@status</option>
+						}
+					</select>
+				</th>
+				<th><input class="form-control form-control-sm" value="@Query.PurchaseOrder" @oninput="@(e => OnFilterInput(e, v => Query.PurchaseOrder = v))" /></th>
+				<th><input class="form-control form-control-sm" value="@Query.PayrollId" @oninput="@(e => OnFilterInput(e, v => Query.PayrollId = v))" /></th>
+				<th></th>
+			</tr>
+		</thead>
+		<tbody>
+			@if (pageResult is null)
+			{
+				<tr><td colspan="8">Loading...</td></tr>
+			}
+			else if (pageResult.Items.Count == 0)
+			{
+				<tr><td colspan="8">No positions found.</td></tr>
+			}
+			else
+			{
+				@foreach (var position in pageResult.Items)
+				{
+					<tr @key="position.PositionId" @ondblclick="@(() => GoToEdit(position.PositionId))">
+						<td>@position.PositionNumber</td>
+						<td>@position.Title</td>
+						<td>@position.Description</td>
+						<td>
+							@if (position.ReportsTo is null)
+							{
+								<span>-</span>
+							}
+							else
+							{
+								<span>@position.ReportsTo.PositionNumber - @position.ReportsTo.Title</span>
+								<LookupPreviewIcon TItem="Position" Key="position.ReportsToId" Preloaded="position.ReportsTo">
+									<ChildContent Context="target">
+										<div class="lookup-flyout-row">
+											<a href="javascript:void(0)" class="lookup-flyout-link" @onclick="@(() => NavigationManager.NavigateTo($"positions/{target.PositionId}"))">@target.Title</a>
+										</div>
+										<div class="lookup-flyout-row">@target.PositionNumber</div>
+										<div class="lookup-flyout-row">@target.Status</div>
+									</ChildContent>
+								</LookupPreviewIcon>
+							}
+						</td>
+						<td>@position.Status</td>
+						<td>@position.PurchaseOrder</td>
+						<td>@position.PayrollId</td>
+						<td>
+							@if (position.Worker is null)
+							{
+								<span>(unassigned)</span>
+							}
+							else
+							{
+								<span>@position.Worker.FullName</span>
+								<LookupPreviewIcon TItem="Worker" Key="position.WorkerId" Preloaded="position.Worker">
+									<ChildContent Context="target">
+										<div class="lookup-flyout-row">
+											<a href="javascript:void(0)" class="lookup-flyout-link" @onclick="@(() => NavigationManager.NavigateTo($"workers/{target.WorkerId}"))">@target.FullName</a>
+										</div>
+										<div class="lookup-flyout-row">@target.EmailAddress</div>
+										<div class="lookup-flyout-row">@target.Status</div>
+									</ChildContent>
+								</LookupPreviewIcon>
+							}
+						</td>
+					</tr>
+				}
+			}
+		</tbody>
+	</table>
+
+	<div class="admin-grid-footer">
+		<button class="btn btn-secondary" disabled="@(Query.Page <= 1)" @onclick="PreviousPage">&lt; Previous</button>
+		<span>Page @Query.Page of @TotalPages (@(pageResult?.TotalCount ?? 0) total)</span>
+		<button class="btn btn-secondary" disabled="@(Query.Page >= TotalPages)" @onclick="NextPage">Next &gt;</button>
+	</div>
+</div>
+
+@code {
+	PositionQuery Query = new();
+	PagedResult<Position>? pageResult;
+
+	int TotalPages => pageResult is null || pageResult.TotalCount == 0
+		? 1
+		: (int)Math.Ceiling(pageResult.TotalCount / (double)Query.PageSize);
+
+	protected override async Task OnInitializedAsync()
+	{
+		await Reload();
+	}
+
+	async Task Reload()
+	{
+		pageResult = await Repository.GetPositionsAsync(Query);
+	}
+
+	void Sort(string field)
+	{
+		if (Query.SortBy == field)
+		{
+			Query.SortDescending = !Query.SortDescending;
+		}
+		else
+		{
+			Query.SortBy = field;
+			Query.SortDescending = false;
+		}
+		Query.Page = 1;
+		_ = Reload();
+	}
+
+	string SortIndicator(string field) => Query.SortBy == field ? (Query.SortDescending ? "▼" : "▲") : "";
+
+	async Task OnFilterInput(ChangeEventArgs e, Action<string?> setValue)
+	{
+		setValue(e.Value?.ToString());
+		Query.Page = 1;
+		await Reload();
+	}
+
+	async Task OnStatusFilterChanged(ChangeEventArgs e)
+	{
+		Query.Status = Enum.TryParse<PositionStatus>(e.Value?.ToString(), out var status) ? status : null;
+		Query.Page = 1;
+		await Reload();
+	}
+
+	async Task PreviousPage()
+	{
+		if (Query.Page > 1)
+		{
+			Query.Page--;
+			await Reload();
+		}
+	}
+
+	async Task NextPage()
+	{
+		if (Query.Page < TotalPages)
+		{
+			Query.Page++;
+			await Reload();
+		}
+	}
+
+	void GoToCreate() => NavigationManager.NavigateTo("positions/create");
+
+	void GoToEdit(Guid positionId) => NavigationManager.NavigateTo($"positions/{positionId}");
+}

@@ -1,0 +1,78 @@
+@typeparam TItem where TItem : class
+
+<span class="lookup-wrapper">
+	<button type="button" class="lookup-icon-btn" title="Preview" @onclick="ToggleAsync" @onclick:stopPropagation="true">
+		<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="14" height="14" fill="currentColor">
+			<path d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1Zm.75 10.5h-1.5v-4h1.5v4Zm0-5.5h-1.5V4.5h1.5V6Z" />
+		</svg>
+	</button>
+
+	@if (isOpen)
+	{
+		<div class="lookup-flyout-backdrop" @onclick="Close"></div>
+		<div class="lookup-flyout" @onclick:stopPropagation="true">
+			@if (isLoading)
+			{
+				<div class="lookup-flyout-loading">Loading...</div>
+			}
+			else if (item is null)
+			{
+				<div class="lookup-flyout-loading">Not found.</div>
+			}
+			else
+			{
+				@ChildContent(item)
+			}
+		</div>
+	}
+</span>
+
+@code {
+	/// <summary>Identifies the target record. The cached preview resets whenever this changes.</summary>
+	[Parameter, EditorRequired] public object? Key { get; set; }
+
+	/// <summary>Already-loaded data for the target record, if the caller has it on hand (e.g. from a grid row).</summary>
+	[Parameter] public TItem? Preloaded { get; set; }
+
+	/// <summary>Fetches the target record on demand, used when <see cref="Preloaded"/> is not supplied.</summary>
+	[Parameter] public Func<Task<TItem?>>? Loader { get; set; }
+
+	[Parameter, EditorRequired] public RenderFragment<TItem> ChildContent { get; set; } = default!;
+
+	bool isOpen;
+	bool isLoading;
+	TItem? item;
+	object? previousKey;
+
+	protected override void OnParametersSet()
+	{
+		if (!Equals(Key, previousKey))
+		{
+			previousKey = Key;
+			item = null;
+			isOpen = false;
+			isLoading = false;
+		}
+	}
+
+	async Task ToggleAsync()
+	{
+		isOpen = !isOpen;
+		if (isOpen && item is null)
+		{
+			if (Preloaded is not null)
+			{
+				item = Preloaded;
+			}
+			else if (Loader is not null)
+			{
+				isLoading = true;
+				StateHasChanged();
+				item = await Loader();
+				isLoading = false;
+			}
+		}
+	}
+
+	void Close() => isOpen = false;
+}

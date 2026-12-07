@@ -1,0 +1,146 @@
+@page "/workers"
+@using Microsoft.AspNetCore.Authorization
+@rendermode @(new InteractiveWebAssemblyRenderMode(prerender: false))
+@inject IRepository Repository
+@inject NavigationManager NavigationManager
+@attribute [Authorize]
+
+<PageTitle>Blazing Pizza - Workers</PageTitle>
+
+<div class="main admin-grid">
+	<div class="admin-grid-header">
+		<h2>Workers</h2>
+		<button class="btn btn-success" @onclick="GoToCreate">Add...</button>
+	</div>
+
+	<table class="table table-hover table-striped bg-white">
+		<thead>
+			<tr>
+				<th class="sortable" @onclick='() => Sort("FirstName")'>First Name @SortIndicator("FirstName")</th>
+				<th class="sortable" @onclick='() => Sort("LastName")'>Last Name @SortIndicator("LastName")</th>
+				<th class="sortable" @onclick='() => Sort("KnownAs")'>Known As @SortIndicator("KnownAs")</th>
+				<th>Middle Name</th>
+				<th class="sortable" @onclick='() => Sort("EmailAddress")'>Email Address @SortIndicator("EmailAddress")</th>
+				<th class="sortable" @onclick='() => Sort("Status")'>Status @SortIndicator("Status")</th>
+			</tr>
+			<tr class="filter-row">
+				<th><input class="form-control form-control-sm" value="@Query.FirstName" @oninput="@(e => OnFilterInput(e, v => Query.FirstName = v))" /></th>
+				<th><input class="form-control form-control-sm" value="@Query.LastName" @oninput="@(e => OnFilterInput(e, v => Query.LastName = v))" /></th>
+				<th><input class="form-control form-control-sm" value="@Query.KnownAs" @oninput="@(e => OnFilterInput(e, v => Query.KnownAs = v))" /></th>
+				<th></th>
+				<th><input class="form-control form-control-sm" value="@Query.EmailAddress" @oninput="@(e => OnFilterInput(e, v => Query.EmailAddress = v))" /></th>
+				<th>
+					<select class="form-control form-control-sm" value="@(Query.Status?.ToString() ?? string.Empty)" @onchange="OnStatusFilterChanged">
+						<option value="">(all)</option>
+						@foreach (var status in Enum.GetValues<WorkerStatus>())
+						{
+							<option value="@status">@status</option>
+						}
+					</select>
+				</th>
+			</tr>
+		</thead>
+		<tbody>
+			@if (pageResult is null)
+			{
+				<tr><td colspan="6">Loading...</td></tr>
+			}
+			else if (pageResult.Items.Count == 0)
+			{
+				<tr><td colspan="6">No workers found.</td></tr>
+			}
+			else
+			{
+				@foreach (var worker in pageResult.Items)
+				{
+					<tr @key="worker.WorkerId" @ondblclick="@(() => GoToEdit(worker.WorkerId))">
+						<td>@worker.FirstName</td>
+						<td>@worker.LastName</td>
+						<td>@worker.KnownAs</td>
+						<td>@worker.MiddleName</td>
+						<td>@worker.EmailAddress</td>
+						<td>@worker.Status</td>
+					</tr>
+				}
+			}
+		</tbody>
+	</table>
+
+	<div class="admin-grid-footer">
+		<button class="btn btn-secondary" disabled="@(Query.Page <= 1)" @onclick="PreviousPage">&lt; Previous</button>
+		<span>Page @Query.Page of @TotalPages (@(pageResult?.TotalCount ?? 0) total)</span>
+		<button class="btn btn-secondary" disabled="@(Query.Page >= TotalPages)" @onclick="NextPage">Next &gt;</button>
+	</div>
+</div>
+
+@code {
+	WorkerQuery Query = new();
+	PagedResult<Worker>? pageResult;
+
+	int TotalPages => pageResult is null || pageResult.TotalCount == 0
+		? 1
+		: (int)Math.Ceiling(pageResult.TotalCount / (double)Query.PageSize);
+
+	protected override async Task OnInitializedAsync()
+	{
+		await Reload();
+	}
+
+	async Task Reload()
+	{
+		pageResult = await Repository.GetWorkersAsync(Query);
+	}
+
+	void Sort(string field)
+	{
+		if (Query.SortBy == field)
+		{
+			Query.SortDescending = !Query.SortDescending;
+		}
+		else
+		{
+			Query.SortBy = field;
+			Query.SortDescending = false;
+		}
+		Query.Page = 1;
+		_ = Reload();
+	}
+
+	string SortIndicator(string field) => Query.SortBy == field ? (Query.SortDescending ? "▼" : "▲") : "";
+
+	async Task OnFilterInput(ChangeEventArgs e, Action<string?> setValue)
+	{
+		setValue(e.Value?.ToString());
+		Query.Page = 1;
+		await Reload();
+	}
+
+	async Task OnStatusFilterChanged(ChangeEventArgs e)
+	{
+		Query.Status = Enum.TryParse<WorkerStatus>(e.Value?.ToString(), out var status) ? status : null;
+		Query.Page = 1;
+		await Reload();
+	}
+
+	async Task PreviousPage()
+	{
+		if (Query.Page > 1)
+		{
+			Query.Page--;
+			await Reload();
+		}
+	}
+
+	async Task NextPage()
+	{
+		if (Query.Page < TotalPages)
+		{
+			Query.Page++;
+			await Reload();
+		}
+	}
+
+	void GoToCreate() => NavigationManager.NavigateTo("workers/create");
+
+	void GoToEdit(Guid workerId) => NavigationManager.NavigateTo($"workers/{workerId}");
+}

@@ -20,6 +20,10 @@ public class PizzaStoreContext : IdentityDbContext<PizzaStoreUser>
 
     public DbSet<NotificationSubscription> NotificationSubscriptions { get; set; }
 
+    public DbSet<Worker> Workers { get; set; }
+
+    public DbSet<Position> Positions { get; set; }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -31,5 +35,27 @@ public class PizzaStoreContext : IdentityDbContext<PizzaStoreUser>
 
         // Inline the Lat-Long pairs in Order rather than having a FK to another table
         modelBuilder.Entity<Order>().OwnsOne(o => o.DeliveryLocation);
+
+        modelBuilder.Entity<Worker>()
+            .HasKey(w => w.WorkerId);
+
+        modelBuilder.Entity<Position>(builder =>
+        {
+            builder.HasKey(p => p.PositionId);
+
+            builder.HasIndex(p => p.PositionNumber).IsUnique();
+
+            // Self-reference to the managing Position. Restrict delete to avoid
+            // multiple cascade paths, which SQLite/EF does not allow.
+            builder.HasOne(p => p.ReportsTo)
+                .WithMany()
+                .HasForeignKey(p => p.ReportsToId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            builder.HasOne(p => p.Worker)
+                .WithMany()
+                .HasForeignKey(p => p.WorkerId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
     }
 }

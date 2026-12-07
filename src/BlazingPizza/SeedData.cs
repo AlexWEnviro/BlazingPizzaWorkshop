@@ -209,6 +209,80 @@ public static class SeedData
 
         db.Toppings.AddRange(toppings);
         db.Specials.AddRange(specials);
+
+        var ceo = new Worker()
+        {
+            WorkerId = Guid.Parse("11111111-1111-1111-1111-111111111111"),
+            FirstName = "Jamie",
+            LastName = "Nakamura",
+            KnownAs = "Jamie Nakamura",
+            EmailAddress = "jamie.nakamura@environz.example",
+            Status = WorkerStatus.Permanent,
+        };
+        var ops = new Worker()
+        {
+            WorkerId = Guid.Parse("22222222-2222-2222-2222-222222222222"),
+            FirstName = "Priya",
+            LastName = "Singh",
+            KnownAs = "Priya Singh",
+            EmailAddress = "priya.singh@environz.example",
+            Status = WorkerStatus.Permanent,
+        };
+        var applicant = new Worker()
+        {
+            WorkerId = Guid.Parse("33333333-3333-3333-3333-333333333333"),
+            FirstName = "Sam",
+            LastName = "Taylor",
+            KnownAs = "Sam Taylor",
+            EmailAddress = "sam.taylor@environz.example",
+            Status = WorkerStatus.Applicant,
+        };
+
+        db.Workers.AddRange(ceo, ops, applicant);
+
+        var ceoPosition = new Position()
+        {
+            PositionId = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"),
+            PositionNumber = "POS001",
+            Title = "Chief Executive Officer",
+            Description = "Leads the organisation.",
+            Status = PositionStatus.FilledOnPayroll,
+            PayrollId = "PR001",
+            WorkerId = ceo.WorkerId,
+        };
+        var opsPosition = new Position()
+        {
+            PositionId = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"),
+            PositionNumber = "POS002",
+            Title = "Operations Manager",
+            Description = "Manages day-to-day operations.",
+            Status = PositionStatus.FilledOnPayroll,
+            PayrollId = "PR002",
+            ReportsToId = ceoPosition.PositionId,
+            WorkerId = ops.WorkerId,
+        };
+        var openPosition = new Position()
+        {
+            PositionId = Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc"),
+            PositionNumber = "POS003",
+            Title = "Field Technician",
+            Description = "Performs on-site environmental assessments.",
+            Status = PositionStatus.Open,
+            PurchaseOrder = "PO-4821",
+            ReportsToId = opsPosition.PositionId,
+        };
+        var draftPosition = new Position()
+        {
+            PositionId = Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd"),
+            PositionNumber = "POS004",
+            Title = "Graduate Technician",
+            Description = "Entry-level technician role, pending budget approval.",
+            Status = PositionStatus.Draft,
+            ReportsToId = opsPosition.PositionId,
+        };
+
+        db.Positions.AddRange(ceoPosition, opsPosition, openPosition, draftPosition);
+
         db.SaveChanges();
     }
 }

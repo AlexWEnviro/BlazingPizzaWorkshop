@@ -1,0 +1,125 @@
+@inject IRepository Repository
+@inject NavigationManager NavigationManager
+
+<div class="form-field">
+	<label>Position Number:</label>
+	<div>
+		<InputText @bind-Value="Position.PositionNumber" />
+		<ValidationMessage For="@(() => Position.PositionNumber)" />
+	</div>
+</div>
+
+<div class="form-field">
+	<label>Title:</label>
+	<div>
+		<InputText @bind-Value="Position.Title" />
+		<ValidationMessage For="@(() => Position.Title)" />
+	</div>
+</div>
+
+<div class="form-field">
+	<label>Description:</label>
+	<div>
+		<InputTextArea @bind-Value="Position.Description" />
+		<ValidationMessage For="@(() => Position.Description)" />
+	</div>
+</div>
+
+<div class="form-field">
+	<label>Reports To:</label>
+	<div class="lookup-field">
+		<InputSelect @bind-Value="ReportsToId">
+			<option value="">(none - top of org chart)</option>
+			@foreach (var option in PositionOptions.Where(p => p.PositionId != ExcludePositionId))
+			{
+				<option value="@option.PositionId">@option.PositionNumber - @option.Title</option>
+			}
+		</InputSelect>
+		@if (Position.ReportsToId.HasValue)
+		{
+			<LookupPreviewIcon TItem="Position" Key="Position.ReportsToId" Loader="@(() => Repository.GetPositionAsync(Position.ReportsToId!.Value))">
+				<ChildContent Context="target">
+					<div class="lookup-flyout-row">
+						<a href="javascript:void(0)" class="lookup-flyout-link" @onclick="@(() => NavigationManager.NavigateTo($"positions/{target.PositionId}"))">@target.Title</a>
+					</div>
+					<div class="lookup-flyout-row">@target.PositionNumber</div>
+					<div class="lookup-flyout-row">@target.Status</div>
+				</ChildContent>
+			</LookupPreviewIcon>
+		}
+	</div>
+</div>
+
+<div class="form-field">
+	<label>Status:</label>
+	<div>
+		<InputSelect @bind-Value="Position.Status">
+			@foreach (var status in Enum.GetValues<PositionStatus>())
+			{
+				<option value="@status">@status</option>
+			}
+		</InputSelect>
+	</div>
+</div>
+
+<div class="form-field">
+	<label>Purchase Order:</label>
+	<div>
+		<InputText @bind-Value="Position.PurchaseOrder" />
+		<ValidationMessage For="@(() => Position.PurchaseOrder)" />
+	</div>
+</div>
+
+<div class="form-field">
+	<label>Payroll ID:</label>
+	<div>
+		<InputText @bind-Value="Position.PayrollId" />
+		<ValidationMessage For="@(() => Position.PayrollId)" />
+	</div>
+</div>
+
+<div class="form-field">
+	<label>Assigned Worker:</label>
+	<div class="lookup-field">
+		<InputSelect @bind-Value="WorkerId">
+			<option value="">(unassigned)</option>
+			@foreach (var option in WorkerOptions)
+			{
+				<option value="@option.WorkerId">@option.FullName</option>
+			}
+		</InputSelect>
+		@if (Position.WorkerId.HasValue)
+		{
+			<LookupPreviewIcon TItem="Worker" Key="Position.WorkerId" Loader="@(() => Repository.GetWorkerAsync(Position.WorkerId!.Value))">
+				<ChildContent Context="target">
+					<div class="lookup-flyout-row">
+						<a href="javascript:void(0)" class="lookup-flyout-link" @onclick="@(() => NavigationManager.NavigateTo($"workers/{target.WorkerId}"))">@target.FullName</a>
+					</div>
+					<div class="lookup-flyout-row">@target.EmailAddress</div>
+					<div class="lookup-flyout-row">@target.Status</div>
+				</ChildContent>
+			</LookupPreviewIcon>
+		}
+	</div>
+</div>
+
+@code {
+	[Parameter, EditorRequired] public Position Position { get; set; } = new();
+	[Parameter] public List<PositionLookup> PositionOptions { get; set; } = new();
+	[Parameter] public List<WorkerLookup> WorkerOptions { get; set; } = new();
+
+	/// <summary>When editing, the position's own id so it cannot be set to report to itself.</summary>
+	[Parameter] public Guid? ExcludePositionId { get; set; }
+
+	string ReportsToId
+	{
+		get => Position.ReportsToId?.ToString() ?? string.Empty;
+		set => Position.ReportsToId = Guid.TryParse(value, out var parsed) ? parsed : null;
+	}
+
+	string WorkerId
+	{
+		get => Position.WorkerId?.ToString() ?? string.Empty;
+		set => Position.WorkerId = Guid.TryParse(value, out var parsed) ? parsed : null;
+	}
+}

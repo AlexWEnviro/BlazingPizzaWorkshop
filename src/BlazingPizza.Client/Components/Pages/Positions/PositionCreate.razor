@@ -1,0 +1,64 @@
+@page "/positions/create"
+@using Microsoft.AspNetCore.Authorization
+@rendermode @(new InteractiveWebAssemblyRenderMode(prerender: false))
+@inject IRepository Repository
+@inject NavigationManager NavigationManager
+@attribute [Authorize]
+
+<PageTitle>Blazing Pizza - Add Position</PageTitle>
+
+<div class="main">
+	<h2>Add Position</h2>
+
+	@if (serverErrors.Count > 0)
+	{
+		<div class="alert alert-danger">
+			<ul class="mb-0">
+				@foreach (var error in serverErrors)
+				{
+					<li>@error</li>
+				}
+			</ul>
+		</div>
+	}
+
+	<EditForm Model="Position" OnValidSubmit="Save">
+		<DataAnnotationsValidator />
+
+		<PositionEditor Position="Position" PositionOptions="positionOptions" WorkerOptions="workerOptions" />
+
+		<ValidationSummary />
+
+		<button class="btn btn-success" type="submit">Save</button>
+		<button class="btn btn-secondary" type="button" @onclick="Cancel">Cancel</button>
+	</EditForm>
+</div>
+
+@code {
+	Position Position { get; set; } = new();
+	List<PositionLookup> positionOptions = new();
+	List<WorkerLookup> workerOptions = new();
+	List<string> serverErrors = new();
+
+	protected override async Task OnInitializedAsync()
+	{
+		positionOptions = await Repository.GetPositionLookupAsync();
+		workerOptions = await Repository.GetWorkerLookupAsync();
+	}
+
+	async Task Save()
+	{
+		serverErrors.Clear();
+		try
+		{
+			await Repository.CreatePositionAsync(Position);
+			NavigationManager.NavigateTo("positions");
+		}
+		catch (ApiValidationException ex)
+		{
+			serverErrors = ex.Errors.ToList();
+		}
+	}
+
+	void Cancel() => NavigationManager.NavigateTo("positions");
+}
